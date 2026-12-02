@@ -772,6 +772,91 @@ class UnihraClient:
         """List your SEO runs, newest first."""
         return self._seo_call("GET", "/seo-pipeline/tasks", params={"limit": limit, "offset": offset}).json()
 
+    # ------------------------------------------------------------------
+    # SEO report as tables
+    # ------------------------------------------------------------------
+
+    SEO_TABLE_SECTIONS = ("document", "sections", "faq", "changes", "comparison", "questions",
+                          "facts", "sources", "issues", "topics", "entities")
+
+    def _seo_rows(self, report: Dict[str, Any], section: str) -> List[Dict[str, Any]]:
+        document = report.get("document") or {}
+        if section == "document":
+            return [{"field": key, "value": document.get(key)}
+                    for key in ("title", "meta_description", "h1", "lead", "word_count", "status")
+                    if document.get(key) not in (None, "")]
+        if section == "sections":
+            return [{"position": i, "h2": s.get("h2"),
+                     "text": "\n\n".join(s.get("passages") or []),
+                     "h3": "; ".join(h.get("h3", "") for h in s.get("h3") or [] if isinstance(h, dict))}
+                    for i, s in enumerate(document.get("sections") or [], start=1)]
+        if section == "faq":
+            return [{"question": q.get("question"), "answer": q.get("answer")} for q in document.get("faq") or []]
+        if section in ("changes", "questions"):
+            rows = []
+            for row in report.get(section) or []:
+                row = dict(row)
+                if isinstance(row.get("source_urls"), list):
+                    row["source_urls"] = "\n".join(row["source_urls"])
+                rows.append(row)
+            return rows
+        if section == "comparison":
+            return [{"topic": t.get("topic"), "url": p.get("url"), "is_own_page": p.get("is_own_page"),
+                     "state": p.get("state"), "excerpt": p.get("excerpt")}
+                    for t in report.get("comparison") or [] for p in t.get("pages") or []]
+        if section == "facts":
+            return list((report.get("evidence") or {}).get("facts") or [])
+        if section == "sources":
+            return list((report.get("sources") or {}).get("pages") or [])
+        if section == "issues":
+            return [{"severity": i.get("severity"), "title": i.get("title"), "detail": i.get("detail")}
+                    for i in (report.get("readiness") or {}).get("issues") or []]
+        if section == "topics":
+            return list((report.get("coverage") or {}).get("topics") or [])
+        if section == "entities":
+            return [{**e, "variants": ", ".join(e.get("variants") or [])}
+                    for e in (report.get("coverage") or {}).get("entities") or []]
+        raise UnihraValidationError(f"Unknown SEO report section '{section}'. Use one of: {', '.join(self.SEO_TABLE_SECTIONS)}")
+
+    def get_seo_dataframe(self, report: Dict[str, Any], section: str = "changes"):
+        """One section of an SEO report as a pandas DataFrame.
+
+        Sections: document, sections, faq, changes, comparison, questions,
+        facts, sources, issues, topics, entities.
+        """
+        try:
+            import pandas as pd
+        except ImportError:
+            raise UnihraDependencyError("Pandas is not installed. Run: pip install unihra[full]")
+        return pd.DataFrame(self._seo_rows(report, section))
+
+    def save_seo_report(self, report: Dict[str, Any], filename: str = "seo_report.xlsx") -> str:
+        """Save an SEO report to Excel (one sheet per section) and return the path.
+
+        A ``.md`` filename saves only the page draft as Markdown.
+        """
+        path = Path(filename)
+        if path.suffix.lower() == ".md":
+            path.write_text((report.get("document") or {}).get("text") or "", encoding="utf-8")
+            return str(path)
+        try:
+            import pandas as pd
+        except ImportError:
+            raise UnihraDependencyError("Pandas is required. Run: pip install unihra[report]")
+        try:
+            import openpyxl  # noqa: F401
+        except ImportError:
+            raise UnihraDependencyError("Library 'openpyxl' is required for Excel export.")
+        try:
+            with pd.ExcelWriter(path, engine="openpyxl") as writer:
+                for section in self.SEO_TABLE_SECTIONS:
+                    rows = self._seo_rows(report, section)
+                    if rows:
+                        pd.DataFrame(rows).to_excel(writer, sheet_name=section.capitalize()[:31], index=False)
+        except OSError as e:
+            raise UnihraStorageError(f"Failed to save SEO report: {e}")
+        return str(path)
+
     def _reorder_tech_columns(self, df):
         try:
             import pandas as pd

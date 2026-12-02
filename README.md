@@ -34,7 +34,7 @@ English · [Русский](docs/README.ru.md)
 - **Knowledge Graph (triplets)** — extended mode that mines `subject → predicate → object` facts from competitor texts and surfaces topical gaps (critical / important / unique).
 - **Anchors (link texts)** — identify missing internal and external link texts used by competitors to rank.
 - **Page coverage** — see which requested URLs were included in the analysis and which were not.
-- **SEO pipeline** — turns your page, competitor pages and search results into a publication-ready page draft plus concrete edits, a topic comparison and the facts it relied on (enabled per account; see the [SEO Pipeline guide](https://unihra.github.io/unihra_sdk/guide/seo-pipeline)).
+- **SEO pipeline** — turns your page, competitor pages and search results into a publication-ready page draft plus concrete edits, a topic comparison and the facts it relied on (as of 2 December 2026 available to a limited number of accounts; results export to Excel/DataFrames; see the [SEO Pipeline guide](https://unihra.github.io/unihra_sdk/guide/seo-pipeline)).
 - **Cookies** — optional per‑URL cookie strings for pages behind login or gates.
 - **Streaming** — the client handles the live analysis stream and waits for completion.
 - **Retries** — optional HTTP retries with backoff for unstable networks.

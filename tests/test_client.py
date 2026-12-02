@@ -433,3 +433,31 @@ def test_seo_markdown_and_cancel(client):
     with patch.object(client.session, "request", return_value=_response(200, {"cancelled": True})) as req:
         assert client.seo_cancel("t-1")["cancelled"] is True
     assert req.call_args.args[1].endswith("/seo-pipeline/tasks/t-1/cancel")
+
+
+SEO_REPORT = {
+    "document": {"title": "T", "h1": "H", "text": "# H\n\nBody", "word_count": 2,
+                 "sections": [{"h2": "S1", "passages": ["p1", "p2"], "h3": []}],
+                 "faq": [{"question": "Q?", "answer": "A."}]},
+    "changes": [{"action": "add", "location": "H2", "instruction": "i", "reason": "r",
+                 "priority": "high", "source_urls": ["https://c.ru/"]}],
+    "comparison": [{"topic": "t", "pages": [{"url": "https://s.ru/", "is_own_page": True, "state": "supported", "excerpt": "e"}]}],
+    "evidence": {"facts": [{"statement": "S", "source": "https://s.ru/", "verified_at": "2026-12-02"}]},
+    "sources": {"pages": [{"url": "https://s.ru/", "is_own_page": True, "included": True}]},
+    "readiness": {"issues": [{"severity": "warning", "title": "x", "detail": "y", "code": "C"}]},
+}
+
+
+def test_seo_dataframes_and_excel_export(client, tmp_path):
+    pytest.importorskip("pandas")
+    pytest.importorskip("openpyxl")
+    assert list(client.get_seo_dataframe(SEO_REPORT, "changes")["source_urls"]) == ["https://c.ru/"]
+    assert client.get_seo_dataframe(SEO_REPORT, "sections").iloc[0]["text"] == "p1\n\np2"
+    path = client.save_seo_report(SEO_REPORT, str(tmp_path / "seo.xlsx"))
+    import openpyxl
+    sheets = openpyxl.load_workbook(path).sheetnames
+    assert {"Document", "Sections", "Faq", "Changes", "Comparison", "Facts", "Sources", "Issues"} <= set(sheets)
+    md = client.save_seo_report(SEO_REPORT, str(tmp_path / "page.md"))
+    assert open(md, encoding="utf-8").read().startswith("# H")
+    with pytest.raises(UnihraValidationError):
+        client.get_seo_dataframe(SEO_REPORT, "nope")

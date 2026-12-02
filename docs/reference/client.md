@@ -204,7 +204,7 @@ Checks API availability. Returns `{"status": "ok"}` or raises `UnihraConnectionE
 
 ## SEO pipeline
 
-Enabled per account. See the [SEO Pipeline guide](/guide/seo-pipeline) for inputs and report fields.
+As of 2 December 2026 available to a limited number of accounts. See the [SEO Pipeline guide](/guide/seo-pipeline) for inputs and report fields.
 
 | Method | Description |
 | --- | --- |
@@ -218,3 +218,5 @@ Enabled per account. See the [SEO Pipeline guide](/guide/seo-pipeline) for input
 | `seo_markdown(task_id)` | Generated page as Markdown. |
 | `seo_cancel(task_id)` | Stop a queued/running run; nothing is charged. |
 | `seo_list(limit=20, offset=0)` | Your runs, newest first. |
+| `get_seo_dataframe(report, section="changes")` | One report section as a pandas DataFrame. |
+| `save_seo_report(report, filename="seo_report.xlsx")` | Excel with one sheet per section; a `.md` name saves the page draft. |

@@ -4,10 +4,11 @@ The SEO pipeline turns your page, competitor pages and the search results for
 your queries into a **publication-ready page draft** plus a plan of concrete
 edits for your existing page.
 
-::: info Access and price
-The pipeline is enabled per account. Check access and the price of one run
-with `seo_access()`. Credits are reserved when a run starts and charged only
-for a fully completed run; failed, cancelled and partial runs are free.
+::: warning Availability
+As of **2 December 2026** the SEO pipeline is available to a limited number of
+accounts; access is enabled by the Unihra team. `seo_access()` shows whether it
+is enabled for your key. Credits are reserved when a run starts and charged
+only for a fully completed run; failed, cancelled and partial runs are free.
 :::
 
 ## Quick start
@@ -99,6 +100,34 @@ client.seo_list(limit=10)
 | `outline` | Section plan of the document. |
 | `evidence.facts` | Statements the document relies on, with their source page. |
 | `sources` | Which pages were read and which could not be fetched. |
+
+## Save as tables
+
+Every report section can be turned into a table:
+
+```python
+df = client.get_seo_dataframe(report, "changes")       # pandas DataFrame
+print(df[["action", "location", "instruction", "priority"]])
+
+client.save_seo_report(report, "seo_report.xlsx")       # one Excel sheet per section
+client.save_seo_report(report, "page.md")               # the page draft only
+```
+
+| Section | Columns |
+| --- | --- |
+| `document` | `field`, `value` — title, meta description, H1, lead, word count, status |
+| `sections` | `position`, `h2`, `text`, `h3` |
+| `faq` | `question`, `answer` |
+| `changes` | `action`, `location`, `instruction`, `reason`, `priority`, `source_urls` |
+| `comparison` | `topic`, `url`, `is_own_page`, `state`, `excerpt` |
+| `questions` | `question`, `location` |
+| `facts` | `statement`, `source`, `verified_at` |
+| `sources` | `url`, `is_own_page`, `included`, `status_code`, `content_words`, `reason` |
+| `issues` | `severity`, `title`, `detail` |
+| `topics` | `topic`, `priority`, `search_share`, `competitor_coverage`, `coverage_known` |
+| `entities` | `name`, `role`, `variants` |
+
+Excel export needs `pip install "unihra[report]"`.
 
 ## Errors
 
