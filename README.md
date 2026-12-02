@@ -34,13 +34,14 @@ English · [Русский](docs/README.ru.md)
 - **Knowledge Graph (triplets)** — extended mode that mines `subject → predicate → object` facts from competitor texts and surfaces topical gaps (critical / important / unique).
 - **Anchors (link texts)** — identify missing internal and external link texts used by competitors to rank.
 - **Page coverage** — see which requested URLs were included in the analysis and which were not.
+- **SEO pipeline** — turns your page, competitor pages and search results into a publication-ready page draft plus concrete edits, a topic comparison and the facts it relied on (enabled per account; see the [SEO Pipeline guide](https://unihra.github.io/unihra_sdk/guide/seo-pipeline)).
 - **Cookies** — optional per‑URL cookie strings for pages behind login or gates.
 - **Streaming** — the client handles the live analysis stream and waits for completion.
 - **Retries** — optional HTTP retries with backoff for unstable networks.
 - **Reports** — export multi‑sheet Excel reports with formatting (optional dependencies).
 - **Progress** — optional progress bar in notebooks when `tqdm` is installed.
 
-> 💳 **Cost model.** Standard analysis = **1 credit** per call. Extended analysis with `triplet_analysis=true` (Knowledge Graph) = **5 credits** per call. The default is the cheap path.
+> 💳 **Cost model.** Standard analysis = **1 credit** per call. Extended analysis with `triplet_analysis=true` (Knowledge Graph) = **5 credits** per call; if the Knowledge Graph part cannot be delivered, the standard price is charged. The default is the cheap path. An SEO pipeline run has its own price (`client.seo_access()`); failed, cancelled and partial runs are free.
 
 ---
 
@@ -322,6 +323,12 @@ The optional **MCP server** lets compatible assistants call Unihra as **tools** 
 | `unihra_get_triplets` | Get Knowledge Graph entities and topical gaps (only for results created with `triplet_analysis=true`) |
 | `unihra_get_word_actions` | TF‑IDF words grouped by action |
 | `unihra_get_ngrams` | Phrase list from a `result_id` |
+| `unihra_seo_access` | Is the SEO pipeline enabled for the key, and its price |
+| `unihra_seo_start` | Start an SEO pipeline run (paid, 10–40 min); returns `task_id` |
+| `unihra_seo_status` | Status, progress and current stage of a run |
+| `unihra_seo_report` | Result sections: summary, document, changes, comparison, facts, questions |
+| `unihra_seo_cancel` | Stop a run (nothing is charged) |
+| `unihra_seo_list` | Recent runs of the key |
 
 **Example MCP configuration** (adjust paths to your Python executable):
 

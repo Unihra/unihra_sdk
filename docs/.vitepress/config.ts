@@ -21,7 +21,7 @@ export default defineConfig({
       { text: 'Reference', link: '/reference/client', activeMatch: '/reference/' },
       { text: 'Changelog', link: '/changelog' },
       {
-        text: 'v1.7.0',
+        text: 'v1.9.0',
         items: [
           { text: 'PyPI', link: 'https://pypi.org/project/unihra/' },
           { text: 'GitHub', link: 'https://github.com/Unihra/unihra_sdk' },
@@ -48,6 +48,7 @@ export default defineConfig({
             { text: 'Streaming', link: '/guide/streaming' },
             { text: 'Saving & Export', link: '/guide/export' },
             { text: 'Sharing Analyses', link: '/guide/sharing' },
+            { text: 'SEO Pipeline', link: '/guide/seo-pipeline' },
           ],
         },
         {

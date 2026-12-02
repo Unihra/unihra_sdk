@@ -267,3 +267,56 @@ def test_get_triplets_errors_on_standard_result(mcp_server_module, tmp_path):
     payload = _tool_result_payload(triplets_res)
     assert "error" in payload
     assert "triplet_analysis=true" in payload["error"]
+
+
+@pytest.mark.parametrize("bad_id", ["../../etc/passwd", "..\..\secrets", "/tmp/x", "abc", "ABCDEF123456", "0123456789ab.json"])
+def test_result_id_cannot_escape_results_dir(mcp_server_module, tmp_path, bad_id):
+    victim = tmp_path / "victim.json"
+    victim.write_text("{}", encoding="utf-8")
+    server = mcp_server_module.build_server(FakeClient(tmp_path / "results"))
+    for tool in ("unihra_delete_result", "unihra_get_gaps", "unihra_get_page_structure"):
+        payload = _tool_result_payload(asyncio.run(server._call_tool_handler(tool, {"result_id": bad_id})))
+        assert "error" in payload
+    assert victim.exists()
+
+
+class FakeSeoClient(FakeClient):
+    def __init__(self, storage_path):
+        super().__init__(storage_path)
+        self.started = None
+
+    def seo_start(self, **kwargs):
+        self.started = kwargs
+        return "seo-task-1"
+
+    def seo_status(self, task_id):
+        return {"task_id": task_id, "status": "PROGRESS", "progress": 42}
+
+    def seo_report(self, task_id):
+        return {
+            "execution": {"state": "complete"},
+            "readiness": {"ready_to_publish": True, "issues": []},
+            "document": {"title": "T", "h1": "H", "text": "# H\n\nBody", "word_count": 2},
+            "outline": [{"heading": "Section"}],
+            "changes": [{"action": "add"}],
+            "evidence": {"facts": [{"statement": "S", "source": "https://site.com"}]},
+        }
+
+
+def test_seo_tools_start_and_report_sections(mcp_server_module, tmp_path):
+    client = FakeSeoClient(tmp_path / "results")
+    server = mcp_server_module.build_server(client)
+
+    started = _tool_result_payload(asyncio.run(server._call_tool_handler("unihra_seo_start", {
+        "own_page": "https://site.com", "competitors": ["https://comp.com"], "queries": ["q"],
+    })))
+    assert started["task_id"] == "seo-task-1"
+    assert client.started["page_type"] == "auto"
+
+    summary = _tool_result_payload(asyncio.run(server._call_tool_handler("unihra_seo_report", {"task_id": "seo-task-1"})))
+    assert summary["title"] == "T" and summary["counts"]["facts"] == 1
+    assert "text" not in summary  # the summary stays small
+
+    document = _tool_result_payload(asyncio.run(server._call_tool_handler(
+        "unihra_seo_report", {"task_id": "seo-task-1", "section": "document"})))
+    assert document["text"].startswith("# H")

@@ -73,5 +73,5 @@ client.unshare_analysis(task_id)
 ```
 
 ::: info Task metadata retention
-Analysis metadata (parameters, result pointer) is stored in Redis for **90 days** from creation. After that, `get_analysis()` will return 404.
+Analysis metadata (parameters, result pointer) is kept for **90 days** from creation. After that, `get_analysis()` will return 404.
 :::

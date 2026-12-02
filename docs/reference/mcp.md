@@ -166,3 +166,18 @@ Get heading structure and meta tags.
 |-------|------|---------|-------------|
 | `result_id` | string | required | — |
 | `own_only` | boolean | `false` | Return only your page structure |
+
+## SEO pipeline tools
+
+Available when the SEO pipeline is enabled for the API key. A run is paid and
+long (10–40 minutes): the assistant starts it, polls the status and reads the
+report in sections.
+
+| Tool | Inputs | Description |
+|------|--------|-------------|
+| `unihra_seo_access` | — | Access flag and price of one run |
+| `unihra_seo_start` | `own_page`, `competitors`, `queries`, `page_type`, `lang` | Start a run, returns `task_id` |
+| `unihra_seo_status` | `task_id` | Status, progress, current stage |
+| `unihra_seo_report` | `task_id`, `section` (`summary` \| `document` \| `changes` \| `comparison` \| `facts` \| `questions` \| `all`) | Result section |
+| `unihra_seo_cancel` | `task_id` | Stop a run (nothing is charged) |
+| `unihra_seo_list` | `limit` | Recent runs |

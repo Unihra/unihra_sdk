@@ -50,8 +50,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
-import traceback
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -92,6 +92,18 @@ def _results_dir() -> Path:
     return d
 
 
+_RESULT_ID_RE = re.compile(r"^[0-9a-f]{12}$")
+
+
+def _result_path(result_id: Any) -> Path:
+    """Path of a saved result. ``result_id`` comes from the model, so it is
+    validated before it becomes part of a file path (no '../', no absolute
+    paths, no other file types)."""
+    if not isinstance(result_id, str) or not _RESULT_ID_RE.match(result_id):
+        raise ValueError("Invalid result_id: expected the 12-character id returned by unihra_analyze.")
+    return _results_dir() / f"{result_id}.json"
+
+
 def _save_result(
     result: dict,
     own_page: str,
@@ -116,10 +128,10 @@ def _save_result(
 
 def _load_result(result_id: str) -> dict:
     """Load a saved result. Raises ValueError if not found."""
-    path = _results_dir() / f"{result_id}.json"
+    path = _result_path(result_id)
     if not path.exists():
         raise ValueError(
-            f"Result '{result_id}' not found in {_results_dir()}. "
+            f"Result '{result_id}' not found. "
             "Run unihra_analyze first, or check unihra_list_results."
         )
     payload = json.loads(path.read_text(encoding="utf-8"))
@@ -128,7 +140,7 @@ def _load_result(result_id: str) -> dict:
 
 def _load_meta(result_id: str) -> dict:
     """Load metadata (without the heavy data payload)."""
-    path = _results_dir() / f"{result_id}.json"
+    path = _result_path(result_id)
     if not path.exists():
         raise ValueError(f"Result '{result_id}' not found.")
     payload = json.loads(path.read_text(encoding="utf-8"))
@@ -683,6 +695,101 @@ def build_server(client: UnihraClient) -> Server:
                     "required": ["result_id"],
                 },
             ),
+            mcp_types.Tool(
+                name="unihra_seo_access",
+                description=(
+                    "Check whether the SEO content pipeline is enabled for this API key and what a run costs.\n"
+                    "Call before unihra_seo_start if unsure."
+                ),
+                inputSchema={"type": "object", "properties": {}, "required": []},
+            ),
+            mcp_types.Tool(
+                name="unihra_seo_start",
+                description=(
+                    "Start an SEO content pipeline run: it studies your page, competitor pages and the "
+                    "search results for your queries, and produces a publication-ready page draft "
+                    "(title, meta description, H1, sections, FAQ) plus concrete edits, a topic "
+                    "comparison and the facts it relied on.\n\n"
+                    "This is a PAID, LONG task (typically 10-40 minutes; see unihra_seo_access for "
+                    "the price). Use it only when the user asks to write/rewrite/optimise page "
+                    "content, not for a quick audit (use unihra_analyze for that).\n\n"
+                    "Returns a task_id immediately. Then poll unihra_seo_status every minute or so "
+                    "and fetch the result with unihra_seo_report when status is SUCCESS or PARTIAL."
+                ),
+                inputSchema={
+                    "type": "object",
+                    "properties": {
+                        "own_page": {"type": "string", "description": "URL of the page to write/improve."},
+                        "competitors": {
+                            "type": "array", "items": {"type": "string"},
+                            "description": "Competitor page URLs (3-10 recommended, max 20).",
+                        },
+                        "queries": {
+                            "type": "array", "items": {"type": "string"},
+                            "description": "Target search queries for the page.",
+                        },
+                        "page_type": {
+                            "type": "string", "enum": ["auto", "niche", "pillar", "hub"],
+                            "description": "Document scope. 'auto' (default) picks it from the pages.",
+                        },
+                        "lang": {"type": "string", "enum": ["ru", "en"], "description": "Document language."},
+                    },
+                    "required": ["own_page"],
+                },
+            ),
+            mcp_types.Tool(
+                name="unihra_seo_status",
+                description=(
+                    "Status of an SEO pipeline run: PENDING / PROGRESS / SUCCESS / PARTIAL / FAILURE, "
+                    "progress 0-100 and the current stage description."
+                ),
+                inputSchema={
+                    "type": "object",
+                    "properties": {"task_id": {"type": "string", "description": "From unihra_seo_start."}},
+                    "required": ["task_id"],
+                },
+            ),
+            mcp_types.Tool(
+                name="unihra_seo_report",
+                description=(
+                    "Get the result of a finished SEO pipeline run.\n"
+                    "section: 'summary' (default: readiness, title/meta/H1, outline, counts), "
+                    "'document' (full draft as Markdown), 'changes' (edits for the existing page), "
+                    "'comparison', 'facts' (statements and their source pages), 'questions' or 'all'."
+                ),
+                inputSchema={
+                    "type": "object",
+                    "properties": {
+                        "task_id": {"type": "string", "description": "From unihra_seo_start."},
+                        "section": {
+                            "type": "string",
+                            "enum": ["summary", "document", "changes", "comparison", "facts", "questions", "all"],
+                            "default": "summary",
+                        },
+                    },
+                    "required": ["task_id"],
+                },
+            ),
+            mcp_types.Tool(
+                name="unihra_seo_cancel",
+                description="Stop a queued or running SEO pipeline run. No credits are charged for it.",
+                inputSchema={
+                    "type": "object",
+                    "properties": {"task_id": {"type": "string"}},
+                    "required": ["task_id"],
+                },
+            ),
+            mcp_types.Tool(
+                name="unihra_seo_list",
+                description="List recent SEO pipeline runs of this API key (newest first).",
+                inputSchema={
+                    "type": "object",
+                    "properties": {
+                        "limit": {"type": "integer", "default": 10},
+                    },
+                    "required": [],
+                },
+            ),
         ]
 
     @server.call_tool()
@@ -734,7 +841,7 @@ def build_server(client: UnihraClient) -> Server:
 
             elif name == "unihra_delete_result":
                 _require(arguments, "result_id")
-                path = _results_dir() / f"{arguments['result_id']}.json"
+                path = _result_path(arguments["result_id"])
                 if not path.exists():
                     return _err(f"Result '{arguments['result_id']}' not found.")
                 path.unlink()
@@ -978,15 +1085,83 @@ def build_server(client: UnihraClient) -> Server:
                     "ngrams": filtered[:top_n],
                 })
 
+            elif name == "unihra_seo_access":
+                return _ok(client.seo_access())
+
+            elif name == "unihra_seo_start":
+                _require(arguments, "own_page")
+                task_id = client.seo_start(
+                    own_page=arguments["own_page"],
+                    competitors=arguments.get("competitors"),
+                    queries=arguments.get("queries"),
+                    page_type=arguments.get("page_type", "auto"),
+                    lang=arguments.get("lang", "ru"),
+                )
+                return _ok({
+                    "task_id": task_id,
+                    "next_steps": "Poll unihra_seo_status about once a minute; when SUCCESS or PARTIAL, call unihra_seo_report.",
+                })
+
+            elif name == "unihra_seo_status":
+                _require(arguments, "task_id")
+                return _ok(client.seo_status(arguments["task_id"]))
+
+            elif name == "unihra_seo_report":
+                _require(arguments, "task_id")
+                return _ok(_seo_section(client.seo_report(arguments["task_id"]), arguments.get("section", "summary")))
+
+            elif name == "unihra_seo_cancel":
+                _require(arguments, "task_id")
+                return _ok(client.seo_cancel(arguments["task_id"]))
+
+            elif name == "unihra_seo_list":
+                limit = max(1, min(int(arguments.get("limit", 10)), 50))
+                return _ok(client.seo_list(limit=limit))
+
             else:
                 return _err(f"Unknown tool: '{name}'")
 
         except (ValueError, UnihraError) as exc:
             return _err(str(exc))
         except Exception as exc:  # noqa: BLE001
-            return _err(f"Unexpected error in '{name}': {exc}\n{traceback.format_exc()}")
+            # No traceback: it would expose local paths to the model/transcript.
+            return _err(f"Unexpected error in '{name}': {exc.__class__.__name__}: {exc}")
 
     return server
+
+
+def _seo_section(report: Dict[str, Any], section: str) -> Dict[str, Any]:
+    """A focused slice of an SEO report (full reports can be very large)."""
+    document = report.get("document") or {}
+    if section == "all":
+        return report
+    if section == "document":
+        return {"text": document.get("text"), "word_count": document.get("word_count")}
+    if section in ("changes", "comparison", "questions"):
+        return {section: report.get(section) or []}
+    if section == "facts":
+        return {"facts": (report.get("evidence") or {}).get("facts") or [],
+                "sources": (report.get("sources") or {}).get("pages") or []}
+    readiness = report.get("readiness") or {}
+    return {
+        "execution": (report.get("execution") or {}).get("state"),
+        "ready_to_publish": readiness.get("ready_to_publish"),
+        "issues": [
+            {"severity": i.get("severity"), "title": i.get("title"), "detail": i.get("detail")}
+            for i in readiness.get("issues") or []
+        ],
+        "title": document.get("title"),
+        "meta_description": document.get("meta_description"),
+        "h1": document.get("h1"),
+        "word_count": document.get("word_count"),
+        "outline": [o.get("heading") for o in report.get("outline") or []],
+        "counts": {
+            "changes": len(report.get("changes") or []),
+            "facts": len((report.get("evidence") or {}).get("facts") or []),
+            "comparison_topics": len(report.get("comparison") or []),
+        },
+        "next_steps": "Use section='document' for the full draft or 'changes' for edits to the existing page.",
+    }
 
 
 def _ok(data: Any) -> list[mcp_types.TextContent]:

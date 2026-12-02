@@ -42,7 +42,7 @@ class UnihraClient:
         self.session.headers.update({
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
-            "User-Agent": "UnihraPythonSDK/1.8.0"
+            "User-Agent": "UnihraPythonSDK/1.9.0"
         })
 
         if max_retries > 0:
@@ -275,10 +275,14 @@ class UnihraClient:
                                 raw_result = data.get("result", {})
                                 page_status = self._normalize_keys(data.get("page_status") or {})
                                 normalized_result = self._normalize_keys(raw_result)
+                                billing = data.get("billing") if isinstance(data.get("billing"), dict) else {}
+                                charged = billing.get("credits_charged")
                                 normalized_result["_meta"] = {
                                     "task_id": task_id,
                                     "triplet_analysis": bool(triplet_analysis),
-                                    "credits_spent": 5 if triplet_analysis else 1,
+                                    # Actually charged amount: an extended analysis whose
+                                    # knowledge-graph part was unavailable is billed as standard.
+                                    "credits_spent": charged if isinstance(charged, int) else (5 if triplet_analysis else 1),
                                     "page_status": page_status,
                                 }
 
@@ -587,6 +591,186 @@ class UnihraClient:
             resp.raise_for_status()
         except requests.exceptions.RequestException as e:
             raise UnihraConnectionError(f"unshare_analysis failed: {e}")
+
+    # ------------------------------------------------------------------
+    # SEO content pipeline (feature-gated, billed per run)
+    # ------------------------------------------------------------------
+
+    _SEO_TERMINAL = ("SUCCESS", "PARTIAL", "FAILURE")
+
+    def _seo_call(self, method: str, path: str, **kwargs) -> requests.Response:
+        """Perform a request and map HTTP errors to SDK exceptions."""
+        try:
+            resp = self.session.request(method, f"{self.api_v1}{path}", **kwargs)
+        except requests.exceptions.RequestException as e:
+            raise UnihraConnectionError(f"Network error: {e}")
+        if resp.status_code < 400:
+            return resp
+        try:
+            detail = resp.json().get("detail")
+        except ValueError:
+            detail = None
+        if resp.status_code == 401:
+            raise UnihraApiError("Invalid API Key or unauthorized access", code=401)
+        if resp.status_code == 402:
+            raise InsufficientCreditsError(
+                "Insufficient credits for an SEO pipeline run. Check get_limits() and top up at https://unihra.ru.",
+                code=402,
+            )
+        if resp.status_code == 403:
+            raise UnihraApiError("The SEO pipeline is not enabled for this account.", code=403, details=detail)
+        if resp.status_code == 404:
+            raise UnihraApiError(f"Not found: {detail or path}", code=404, details=detail)
+        if resp.status_code == 429:
+            raise UnihraApiError(f"Too many requests or running tasks: {detail}", code=429, details=detail)
+        raise UnihraApiError(f"API error {resp.status_code}: {detail}", code=resp.status_code, details=detail)
+
+    def seo_access(self) -> Dict[str, Any]:
+        """GET /api/v1/seo-pipeline/access — whether the SEO pipeline is enabled and its price."""
+        return self._seo_call("GET", "/seo-pipeline/access").json()
+
+    def seo_start(
+        self,
+        own_page: str,
+        competitors: Optional[List[str]] = None,
+        queries: Optional[List[str]] = None,
+        page_type: Literal["auto", "niche", "pillar", "hub"] = "auto",
+        lang: Literal["ru", "en"] = "ru",
+        url_cookies: Optional[Dict[str, str]] = None,
+        gsc_csv: Optional[Any] = None,
+    ) -> str:
+        """Start an SEO pipeline run and return its task id (does not wait).
+
+        :param own_page: URL of the page to rewrite / improve.
+        :param competitors: Competitor page URLs (up to 20).
+        :param queries: Target search queries.
+        :param page_type: 'auto' (recommended), 'niche', 'pillar' or 'hub'.
+        :param lang: Document language, 'ru' or 'en'.
+        :param url_cookies: Optional mapping URL -> Cookie header for gated pages.
+        :param gsc_csv: Optional Search Console performance export (CSV):
+            a file path or raw bytes.
+        """
+        import base64
+
+        payload: Dict[str, Any] = {
+            "own_page": own_page,
+            "competitor_urls": list(competitors or []),
+            "queries": list(queries or []),
+            "page_type": page_type,
+            "lang": lang,
+            "url_cookies": dict(url_cookies or {}),
+        }
+        if gsc_csv is not None:
+            raw = gsc_csv if isinstance(gsc_csv, (bytes, bytearray)) else Path(gsc_csv).read_bytes()
+            payload["gsc_csv_base64"] = base64.b64encode(bytes(raw)).decode("ascii")
+        data = self._seo_call("POST", "/seo-pipeline/process", json=payload).json()
+        task_id = data.get("task_id")
+        if not task_id:
+            raise UnihraApiError("API response missing 'task_id'")
+        return task_id
+
+    def seo_status(self, task_id: str) -> Dict[str, Any]:
+        """GET /api/v1/seo-pipeline/tasks/{task_id} — status snapshot of a run.
+
+        Returns ``status`` (PENDING / PROGRESS / SUCCESS / PARTIAL / FAILURE),
+        ``progress`` (0-100), ``stage`` (stage label, position and current
+        activity while running) and ``result_available``.
+        """
+        return self._seo_call("GET", f"/seo-pipeline/tasks/{task_id}").json()
+
+    def seo_stream(self, task_id: str) -> Generator[Dict[str, Any], None, None]:
+        """Yield live progress events (Server-Sent Events) until the run ends."""
+        try:
+            with self.session.get(f"{self.api_v1}/seo-pipeline/status/{task_id}", stream=True) as resp:
+                if resp.status_code >= 400:
+                    self._seo_call("GET", f"/seo-pipeline/tasks/{task_id}")  # raises a mapped error
+                for line in resp.iter_lines():
+                    if not line or not line.startswith(b"data: "):
+                        continue
+                    try:
+                        event = json.loads(line[6:].decode("utf-8"))
+                    except (json.JSONDecodeError, UnicodeDecodeError):
+                        continue
+                    yield event
+                    if event.get("state") in self._SEO_TERMINAL:
+                        return
+        except requests.exceptions.RequestException as e:
+            raise UnihraConnectionError(f"Network error: {e}")
+
+    def seo_wait(
+        self,
+        task_id: str,
+        timeout: float = 3600,
+        poll_interval: float = 10,
+        verbose: bool = False,
+    ) -> Dict[str, Any]:
+        """Wait for a run to finish and return its report.
+
+        Polls the status snapshot (robust for long runs and flaky networks).
+        A partial run returns its report too; check ``report['execution']['state']``.
+        Raises :class:`UnihraApiError` when the run failed or was cancelled.
+        """
+        import time
+
+        deadline = time.monotonic() + timeout
+        pbar = None
+        if verbose and TQDM_AVAILABLE:
+            pbar = tqdm(total=100, desc="SEO pipeline", unit="%")
+        try:
+            while True:
+                snapshot = self.seo_status(task_id)
+                status = snapshot.get("status")
+                if pbar is not None:
+                    pbar.n = int(snapshot.get("progress") or 0)
+                    stage = snapshot.get("stage") or {}
+                    label = stage.get("activity") or stage.get("stage_label") or status
+                    pbar.set_description(str(label)[:48])
+                    pbar.refresh()
+                if status in ("SUCCESS", "PARTIAL"):
+                    return self.seo_report(task_id)
+                if status == "FAILURE":
+                    if snapshot.get("cancelled"):
+                        raise UnihraApiError("The SEO run was cancelled; no credits were charged.", code=409)
+                    raise UnihraApiError("The SEO run failed; no credits were charged.", code=9999)
+                if time.monotonic() >= deadline:
+                    raise UnihraConnectionError(f"Timed out waiting for SEO run {task_id}")
+                time.sleep(poll_interval)
+        finally:
+            if pbar is not None:
+                pbar.close()
+
+    def seo_run(self, own_page: str, *, timeout: float = 3600, verbose: bool = False, **kwargs) -> Dict[str, Any]:
+        """Start a run (see :meth:`seo_start`) and wait for its report."""
+        task_id = self.seo_start(own_page, **kwargs)
+        report = self.seo_wait(task_id, timeout=timeout, verbose=verbose)
+        report.setdefault("task_id", task_id)
+        return report
+
+    def seo_report(self, task_id: str) -> Dict[str, Any]:
+        """GET /api/v1/seo-pipeline/report/{task_id} — the report of a finished run.
+
+        Keys of interest: ``document`` (title, meta_description, h1, lead,
+        sections, faq, text), ``changes`` (concrete edits for your page),
+        ``comparison``, ``outline``, ``evidence.facts``, ``readiness``.
+        """
+        data = self._seo_call("GET", f"/seo-pipeline/report/{task_id}").json()
+        report = data.get("result") or {}
+        report.setdefault("status", data.get("status"))
+        return report
+
+    def seo_markdown(self, task_id: str) -> str:
+        """The generated page as Markdown."""
+        resp = self._seo_call("GET", f"/seo-pipeline/report/{task_id}", params={"format": "markdown"})
+        resp.encoding = resp.encoding or "utf-8"
+        return resp.text
+
+    def seo_cancel(self, task_id: str) -> Dict[str, Any]:
+        """Stop a queued or running run; its credit hold is released."""
+        return self._seo_call("POST", f"/seo-pipeline/tasks/{task_id}/cancel").json()
+
+    def seo_list(self, limit: int = 20, offset: int = 0) -> Dict[str, Any]:
+        """List your SEO runs, newest first."""
+        return self._seo_call("GET", "/seo-pipeline/tasks", params={"limit": limit, "offset": offset}).json()
 
     def _reorder_tech_columns(self, df):
         try:

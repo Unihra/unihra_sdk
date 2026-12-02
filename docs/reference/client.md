@@ -201,3 +201,20 @@ def health() -> Dict[str, Any]
 ```
 
 Checks API availability. Returns `{"status": "ok"}` or raises `UnihraConnectionError`.
+
+## SEO pipeline
+
+Enabled per account. See the [SEO Pipeline guide](/guide/seo-pipeline) for inputs and report fields.
+
+| Method | Description |
+| --- | --- |
+| `seo_access()` | `{"enabled": bool, "cost": int}` — access and price of one run. |
+| `seo_start(own_page, competitors=None, queries=None, page_type="auto", lang="ru", url_cookies=None, gsc_csv=None)` | Start a run, returns `task_id` (does not wait). |
+| `seo_status(task_id)` | Snapshot: `status`, `progress`, `stage` (`stage_index`, `stage_total`, `stage_label`, `activity`), `result_available`. |
+| `seo_stream(task_id)` | Generator of live progress events until the run ends. |
+| `seo_wait(task_id, timeout=3600, poll_interval=10, verbose=False)` | Wait and return the report; raises `UnihraApiError` on failure/cancellation. |
+| `seo_run(own_page, *, timeout=3600, verbose=False, **start_kwargs)` | `seo_start()` + `seo_wait()`. |
+| `seo_report(task_id)` | Report of a finished run. |
+| `seo_markdown(task_id)` | Generated page as Markdown. |
+| `seo_cancel(task_id)` | Stop a queued/running run; nothing is charged. |
+| `seo_list(limit=20, offset=0)` | Your runs, newest first. |

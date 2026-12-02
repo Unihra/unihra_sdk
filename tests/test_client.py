@@ -373,4 +373,63 @@ def test_save_report_version_tag():
     from unihra.client import UnihraClient
 
     client = UnihraClient(api_key="test_key")
-    assert "1.8.0" in client.session.headers.get("User-Agent", "")
+    assert "1.9.0" in client.session.headers.get("User-Agent", "")
+
+
+# ---------------------------------------------------------------------------
+# SEO pipeline methods
+# ---------------------------------------------------------------------------
+
+def _response(status=200, payload=None, text=""):
+    resp = MagicMock()
+    resp.status_code = status
+    resp.json.return_value = payload if payload is not None else {}
+    resp.text = text
+    resp.encoding = "utf-8"
+    return resp
+
+
+def test_seo_start_sends_json_and_optional_gsc(client, tmp_path):
+    gsc = tmp_path / "gsc.csv"
+    gsc.write_bytes(b"query,clicks\nkofe,1\n")
+    with patch.object(client.session, "request", return_value=_response(200, {"task_id": "t-1"})) as req:
+        task_id = client.seo_start("https://site.ru/p", competitors=["https://c.ru/"], queries=["кофе"], gsc_csv=str(gsc))
+    assert task_id == "t-1"
+    method, url = req.call_args.args
+    body = req.call_args.kwargs["json"]
+    assert method == "POST" and url.endswith("/api/v1/seo-pipeline/process")
+    assert body["queries"] == ["кофе"] and body["page_type"] == "auto"
+    assert body["gsc_csv_base64"]
+
+
+@pytest.mark.parametrize(("status", "exc_type"), [(402, InsufficientCreditsError), (403, UnihraApiError), (429, UnihraApiError)])
+def test_seo_errors_are_mapped(client, status, exc_type):
+    with patch.object(client.session, "request", return_value=_response(status, {"detail": "x"})):
+        with pytest.raises(exc_type) as exc:
+            client.seo_start("https://site.ru/p")
+    assert exc.value.code == status
+
+
+def test_seo_wait_returns_report_and_reports_cancellation(client):
+    snapshots = iter([
+        _response(200, {"status": "PROGRESS", "progress": 50}),
+        _response(200, {"status": "SUCCESS", "progress": 100}),
+        _response(200, {"task_id": "t-1", "status": "SUCCESS", "result": {"document": {"text": "x"}}}),
+    ])
+    with patch.object(client.session, "request", side_effect=lambda *a, **k: next(snapshots)):
+        report = client.seo_wait("t-1", poll_interval=0)
+    assert report["document"]["text"] == "x"
+
+    with patch.object(client.session, "request", return_value=_response(200, {"status": "FAILURE", "cancelled": True})):
+        with pytest.raises(UnihraApiError) as exc:
+            client.seo_wait("t-1", poll_interval=0)
+    assert "cancelled" in str(exc.value)
+
+
+def test_seo_markdown_and_cancel(client):
+    with patch.object(client.session, "request", return_value=_response(200, text="# Title")) as req:
+        assert client.seo_markdown("t-1") == "# Title"
+    assert req.call_args.kwargs["params"] == {"format": "markdown"}
+    with patch.object(client.session, "request", return_value=_response(200, {"cancelled": True})) as req:
+        assert client.seo_cancel("t-1")["cancelled"] is True
+    assert req.call_args.args[1].endswith("/seo-pipeline/tasks/t-1/cancel")
