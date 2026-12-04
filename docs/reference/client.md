@@ -168,7 +168,7 @@ Returns all analyses saved under this API key.
 def get_analysis(task_id: str) -> Dict[str, Any]
 ```
 
-Fetches a previously created analysis result. Analyses are retained for **90 days**.
+Fetches a previously created analysis result.
 
 ---
 
