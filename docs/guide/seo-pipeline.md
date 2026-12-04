@@ -47,9 +47,7 @@ task_id = client.seo_start(
 
 status = client.seo_status(task_id)
 # {'status': 'PROGRESS', 'progress': 64,
-#  'stage': {'stage_index': 6, 'stage_total': 8,
-#            'stage_label': 'Target document composition',
-#            'activity': 'Writing the main sections'}, ...}
+#  'stage': {'stage_label': 'Writing the text'}, ...}
 
 report = client.seo_wait(task_id, timeout=3600)
 markdown = client.seo_markdown(task_id)
@@ -59,7 +57,7 @@ Live progress is also available as a stream:
 
 ```python
 for event in client.seo_stream(task_id):
-    print(event["state"], event.get("progress"), (event.get("details") or {}).get("activity"))
+    print(event["state"], event.get("progress"), (event.get("details") or {}).get("stage_label"))
 ```
 
 Stop a run you no longer need (nothing is charged):

@@ -210,7 +210,7 @@ As of 2 December 2026 available to a limited number of accounts. See the [SEO Pi
 | --- | --- |
 | `seo_access()` | `{"enabled": bool, "cost": int}` — access and price of one run. |
 | `seo_start(own_page, competitors=None, queries=None, page_type="auto", lang="ru", url_cookies=None, gsc_csv=None)` | Start a run, returns `task_id` (does not wait). |
-| `seo_status(task_id)` | Snapshot: `status`, `progress`, `stage` (`stage_index`, `stage_total`, `stage_label`, `activity`), `result_available`. |
+| `seo_status(task_id)` | Snapshot: `status`, `progress`, `stage` (`stage_label`), `result_available`. |
 | `seo_stream(task_id)` | Generator of live progress events until the run ends. |
 | `seo_wait(task_id, timeout=3600, poll_interval=10, verbose=False)` | Wait and return the report; raises `UnihraApiError` on failure/cancellation. |
 | `seo_run(own_page, *, timeout=3600, verbose=False, **start_kwargs)` | `seo_start()` + `seo_wait()`. |

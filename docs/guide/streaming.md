@@ -45,7 +45,7 @@ event = {
     "progress": 45,
     "details": {
         "step": "analysis_internal",
-        "message": "Computing TF-IDF vectors"
+        "message": "Analyzing content"
     }
 }
 ```
