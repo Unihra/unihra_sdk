@@ -133,5 +133,5 @@ Excel export needs `pip install "unihra[report]"`.
 | --- | --- |
 | `InsufficientCreditsError` (402) | The balance does not cover a run. |
 | `UnihraApiError` (403) | The pipeline is not enabled for the account. |
-| `UnihraApiError` (429) | Too many runs in progress or too many requests. |
+| `UnihraApiError` (429) | Too many runs in progress or too many requests; on cancel: free cancellations of the last 24 hours are used up. |
 | `UnihraApiError` | The run failed or was cancelled (`seo_wait`). |

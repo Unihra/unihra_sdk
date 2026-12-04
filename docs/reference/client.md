@@ -216,7 +216,7 @@ As of 2 December 2026 available to a limited number of accounts. See the [SEO Pi
 | `seo_run(own_page, *, timeout=3600, verbose=False, **start_kwargs)` | `seo_start()` + `seo_wait()`. |
 | `seo_report(task_id)` | Report of a finished run. |
 | `seo_markdown(task_id)` | Generated page as Markdown. |
-| `seo_cancel(task_id)` | Stop a queued/running run; nothing is charged. |
+| `seo_cancel(task_id)` | Stop a queued/running run; nothing is charged. The number of free cancellations per 24 hours is limited. |
 | `seo_list(limit=20, offset=0)` | Your runs, newest first. |
 | `get_seo_dataframe(report, section="changes")` | One report section as a pandas DataFrame. |
 | `save_seo_report(report, filename="seo_report.xlsx")` | Excel with one sheet per section; a `.md` name saves the page draft. |
