@@ -1,10 +1,10 @@
 # Changelog
 
-## v1.9.0 (2026-12-02)
+## v1.9.0 (2026-12-09)
 
 ### New Features
 
-- **SEO pipeline** (available to a limited number of accounts as of 2 December 2026) — `seo_access()`, `seo_start()`, `seo_status()`, `seo_stream()`, `seo_wait()`, `seo_run()`, `seo_report()`, `seo_markdown()`, `seo_cancel()`, `seo_list()`, plus `get_seo_dataframe()` and `save_seo_report()` for tables/Excel. See [SEO Pipeline](/guide/seo-pipeline).
+- **SEO pipeline** (available to a limited number of accounts as of 9 December 2026) — `seo_access()`, `seo_start()`, `seo_status()`, `seo_stream()`, `seo_wait()`, `seo_run()`, `seo_report()`, `seo_markdown()`, `seo_cancel()`, `seo_list()`, plus `get_seo_dataframe()` and `save_seo_report()` for tables/Excel. See [SEO Pipeline](/guide/seo-pipeline).
 - **MCP** — new tools `unihra_seo_access`, `unihra_seo_start`, `unihra_seo_status`, `unihra_seo_report`, `unihra_seo_cancel`, `unihra_seo_list`.
 - `_meta.credits_spent` reflects the amount actually charged. An extended analysis whose knowledge-graph part was unavailable is billed at the standard price; `triplets_analysis.status` is `complete`, `partial` or `unavailable`.
 

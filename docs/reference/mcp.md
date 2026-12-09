@@ -179,5 +179,5 @@ report in sections.
 | `unihra_seo_start` | `own_page`, `competitors`, `queries`, `page_type`, `lang` | Start a run, returns `task_id` |
 | `unihra_seo_status` | `task_id` | Status, progress, current stage |
 | `unihra_seo_report` | `task_id`, `section` (`summary` \| `document` \| `changes` \| `comparison` \| `facts` \| `questions` \| `all`) | Result section |
-| `unihra_seo_cancel` | `task_id` | Stop a run (nothing is charged) |
+| `unihra_seo_cancel` | `task_id` | Stop a run (nothing is charged; free cancellations per 24 hours are limited) |
 | `unihra_seo_list` | `limit` | Recent runs |

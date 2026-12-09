@@ -5,7 +5,7 @@ your queries into a **publication-ready page draft** plus a plan of concrete
 edits for your existing page.
 
 ::: warning Availability
-As of **2 December 2026** the SEO pipeline is available to a limited number of
+As of **9 December 2026** the SEO pipeline is available to a limited number of
 accounts; access is enabled by the Unihra team. `seo_access()` shows whether it
 is enabled for your key. Credits are reserved when a run starts and charged
 only for a fully completed run; failed, cancelled and partial runs are free.

@@ -204,7 +204,7 @@ Checks API availability. Returns `{"status": "ok"}` or raises `UnihraConnectionE
 
 ## SEO pipeline
 
-As of 2 December 2026 available to a limited number of accounts. See the [SEO Pipeline guide](/guide/seo-pipeline) for inputs and report fields.
+As of 9 December 2026 available to a limited number of accounts. See the [SEO Pipeline guide](/guide/seo-pipeline) for inputs and report fields.
 
 | Method | Description |
 | --- | --- |
