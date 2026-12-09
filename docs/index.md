@@ -17,6 +17,10 @@ hero:
       link: https://github.com/Unihra/unihra_sdk
 
 features:
+  - icon: ✍️
+    title: SEO Pipeline
+    details: A publication-ready page draft, concrete edits for your page, a topic comparison and the facts behind them. Available to a limited number of accounts.
+    link: /guide/seo-pipeline
   - icon: 🔍
     title: Umbrella Analysis
     details: Identify which words and phrases competitors use contextually near target queries that your page is missing.

@@ -174,10 +174,21 @@ Available when `triplet_analysis=True`. Contains a **Knowledge Graph** extracted
 ta = result["triplets_analysis"]
 
 # Top-level keys:
+ta["status"]            # "complete" | "partial" | "unavailable"
 ta["entities"]          # List of subject entities with facts
 ta["missing_triplets"]  # Topical gaps absent from your page
 ta["stats"]             # Summary counts
 ```
+
+`status` tells how much of the Knowledge Graph was built:
+
+| `status` | Meaning | Price |
+|----------|---------|-------|
+| `complete` | Built from every group of pages | 5 credits |
+| `partial` | Some groups of pages could not be processed; the section holds what was extracted | 1 credit |
+| `unavailable` | The Knowledge Graph could not be built; the section is empty | 1 credit |
+
+The amount actually charged is in `result["_meta"]["credits_spent"]`.
 
 ### `entities`
 
@@ -231,7 +242,8 @@ ta["stats"] = {
     "gaps_important": 8,
     "gaps_unique": 21,
     "gaps_total": 32,
-    "batches": 5
+    "batches": 5,
+    "batches_failed": 0
 }
 ```
 
@@ -241,6 +253,7 @@ ta["stats"] = {
 result["_meta"] = {
     "task_id": "550e8400-e29b-41d4-a716-446655440000",
     "triplet_analysis": False,
-    "credits_spent": 1
+    "credits_spent": 1,     # actually charged: 5 only for a complete Knowledge Graph
+    "page_status": {"parsed": [...], "failed": [...]}
 }
 ```
